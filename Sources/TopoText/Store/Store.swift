@@ -75,6 +75,8 @@ public actor Store {
 
         /// Returns the accounts in the database.
         /// - Returns: The accounts, ordered by name.
+        ///   Names are in the order that Finder uses for file names in the current locale,
+        ///   so "Item 2" comes before "Item 10".
         /// - Throws: A ``NotesError`` if the database can't be read, or `CancellationError`.
         public func accounts() throws -> [Account] {
             try database.accounts()
@@ -83,6 +85,8 @@ public actor Store {
         /// Returns the folders in the database, except smart folders.
         /// - Returns: The folders, ordered by account name, with Recently Deleted last in each account,
         ///   and then by name.
+        ///   Names are in the order that Finder uses for file names in the current locale,
+        ///   so "Item 2" comes before "Item 10".
         /// - Throws: A ``NotesError`` if the database can't be read, or `CancellationError`.
         public func folders() throws -> [Folder] {
             try database.folders()
@@ -90,6 +94,8 @@ public actor Store {
 
         /// Returns the smart folders in the database.
         /// - Returns: The smart folders, ordered by account name and then by name.
+        ///   Names are in the order that Finder uses for file names in the current locale,
+        ///   so "Item 2" comes before "Item 10".
         /// - Throws: A ``NotesError`` if the database can't be read, or `CancellationError`.
         public func smartFolders() throws -> [SmartFolder] {
             try database.smartFolders()
@@ -214,6 +220,8 @@ public actor Store {
 
     /// Returns the accounts in the database.
     /// - Returns: The accounts, ordered by name.
+    ///   Names are in the order that Finder uses for file names in the current locale,
+    ///   so "Item 2" comes before "Item 10".
     /// - Throws: A ``NotesError`` if the database can't be read, or `CancellationError`.
     public func accounts() throws -> [Account] {
         try withSnapshot { try $0.accounts() }
@@ -222,6 +230,8 @@ public actor Store {
     /// Returns the folders in the database, except smart folders.
     /// - Returns: The folders, ordered by account name, with Recently Deleted last in each account,
     ///   and then by name.
+    ///   Names are in the order that Finder uses for file names in the current locale,
+    ///   so "Item 2" comes before "Item 10".
     /// - Throws: A ``NotesError`` if the database can't be read, or `CancellationError`.
     public func folders() throws -> [Folder] {
         try withSnapshot { try $0.folders() }
@@ -234,6 +244,8 @@ public actor Store {
     /// A folder counts as smart if its stored query is not empty.
     /// The query is returned as stored, even if it is not valid JSON.
     /// - Returns: The smart folders, ordered by account name and then by name.
+    ///   Names are in the order that Finder uses for file names in the current locale,
+    ///   so "Item 2" comes before "Item 10".
     /// - Throws: A ``NotesError`` if the database can't be read, or `CancellationError`.
     public func smartFolders() throws -> [SmartFolder] {
         try withSnapshot { try $0.smartFolders() }

@@ -52,7 +52,7 @@ extension Database {
 
     // MARK: Accounts and folders
 
-    /// Returns the accounts, ordered by name.
+    /// Returns the accounts, ordered by name as Finder orders file names, then by identifier.
     func accounts() throws -> [Account] {
         guard let entity = entities["ICAccount"] else { return [] }
         let sql = """
@@ -64,12 +64,13 @@ extension Database {
             row.text(0).flatMap(Account.ID.init(_:)).map { Account(id: $0, name: row.text(1)) }
         }
         return accounts.compactMap { $0 }.sorted {
-            ($0.name?.lowercased() ?? "", $0.id.description) < ($1.name?.lowercased() ?? "", $1.id.description)
+            (NameOrder($0.name), $0.id.description) < (NameOrder($1.name), $1.id.description)
         }
     }
 
     /// Returns the folders, except smart folders,
-    /// ordered by account name, with Recently Deleted last in each account, then by name.
+    /// ordered by account name, with Recently Deleted last in each account, then by name, then by identifier.
+    /// Names are ordered as Finder orders file names.
     func folders() throws -> [Folder] {
         let sql = """
             SELECT f.ZIDENTIFIER, \(column("f", "ZTITLE2")), p.ZIDENTIFIER, a.ZIDENTIFIER, \(column("a", "ZNAME")),
@@ -94,8 +95,8 @@ extension Database {
             )
         }
         return folders.compactMap { $0 }.sorted {
-            ($0.account?.name ?? "", $0.isRecentlyDeleted ? 1 : 0, $0.name.lowercased(), $0.id.description)
-                < ($1.account?.name ?? "", $1.isRecentlyDeleted ? 1 : 0, $1.name.lowercased(), $1.id.description)
+            (NameOrder($0.account?.name), $0.isRecentlyDeleted ? 1 : 0, NameOrder($0.name), $0.id.description)
+                < (NameOrder($1.account?.name), $1.isRecentlyDeleted ? 1 : 0, NameOrder($1.name), $1.id.description)
         }
     }
 

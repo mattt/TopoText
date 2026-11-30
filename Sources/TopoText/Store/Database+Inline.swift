@@ -8,7 +8,8 @@ extension Database {
 
     // MARK: Smart folders
 
-    /// Returns the smart folders, ordered by account name, then by name.
+    /// Returns the smart folders, ordered by account name, then by name, then by identifier.
+    /// Names are ordered as Finder orders file names.
     func smartFolders() throws -> [SmartFolder] {
         let sql = """
             SELECT f.ZIDENTIFIER, \(column("f", "ZTITLE2")), p.ZIDENTIFIER, a.ZIDENTIFIER, \(column("a", "ZNAME")),
@@ -31,8 +32,8 @@ extension Database {
             )
         }
         return folders.compactMap { $0 }.sorted {
-            ($0.account?.name?.lowercased() ?? "", $0.name.lowercased(), $0.id.description)
-                < ($1.account?.name?.lowercased() ?? "", $1.name.lowercased(), $1.id.description)
+            (NameOrder($0.account?.name), NameOrder($0.name), $0.id.description)
+                < (NameOrder($1.account?.name), NameOrder($1.name), $1.id.description)
         }
     }
 
