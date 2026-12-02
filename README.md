@@ -53,6 +53,9 @@ if let note = result.notes.first, !note.isLocked {
 `search(_:)` returns notes newest first, 30 at a time by default.
 To get the next page, pass the result's `nextCursor` back in the request.
 A query matches titles, previews, and contents, ignoring case and diacritics.
+The result's `matchLocations` says where the query occurs in each note:
+the title, the preview, the contents,
+or text that Notes recognizes in images and handwriting.
 Matching contents means decoding each note,
 so a search looks at no more than `scanLimit` notes (1,000 by default)
 and returns a cursor if it stops early.

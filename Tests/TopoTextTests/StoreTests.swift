@@ -147,6 +147,37 @@ final class Leak<Value>: @unchecked Sendable {
         #expect(try await identifiers(.init(query: query)) == expected)
     }
 
+    @Test(
+        "Search reports where the query occurs in each matching note",
+        arguments: [
+            ("groceries", "NOTE-GROCERIES", [.title, .contents]),  // the title, the first line, and a tag
+            ("plain", "NOTE-GROCERIES", [.preview, .contents]),
+            ("tag #groceries", "NOTE-GROCERIES", [.contents]),  // text and an inline attachment
+            ("receipt total", "NOTE-GROCERIES", [.recognizedText]),
+            ("jpeg receipt", "NOTE-GROCERIES", [.contents, .recognizedText]),  // a file name and recognized text
+            ("12", "NOTE-GROCERIES", [.contents]),  // a table cell
+            ("preheat", "NOTE-PIE", [.preview]),  // the newest contents don't have it
+            ("bramley", "NOTE-PIE", [.contents]),
+            ("scribbled", "NOTE-TABLES", [.handwritingText]),
+            ("#pantry", "NOTE-TABLES", [.contents]),  // a tag in a table cell
+            ("broken summary", "NOTE-TABLES", [.contents]),  // the summary of a table that can't be decoded
+            ("secret", "NOTE-SECRET", [.title]),  // a locked note's contents are not read
+            ("cafe", "NOTE-CAFE", [.title, .contents]),  // without regard to diacritics
+        ] as [(String, String, Store.SearchResult.MatchLocations)]
+    )
+    func matchLocations(query: String, identifier: String, expected: Store.SearchResult.MatchLocations) async throws {
+        let result = try await store.search(.init(query: query))
+        #expect(result.notes.map(\.id) == [.id(identifier)])
+        #expect(result.matchLocations == [.id(identifier): expected])
+    }
+
+    @Test("Search without a query reports no match locations")
+    func noMatchLocations() async throws {
+        let result = try await store.search(.init())
+        #expect(!result.notes.isEmpty)
+        #expect(result.matchLocations.isEmpty)
+    }
+
     @Test("Search reports notes whose contents can't be decoded")
     func unreadable() async throws {
         let result = try await store.search(.init(query: "zzz"))
@@ -154,8 +185,11 @@ final class Leak<Value>: @unchecked Sendable {
         #expect(result.unreadableNoteIDs == [.id("NOTE-PLIST")])
         #expect(result.scannedNoteCount == 7)
         #expect(result.nextCursor == nil)
-        // A title still matches.
-        #expect(try await identifiers(.init(query: "property")) == ["NOTE-PLIST"])
+        // A title still matches, and the note is still reported, because its contents could match too.
+        let titled = try await store.search(.init(query: "property"))
+        #expect(titled.notes.map(\.id) == [.id("NOTE-PLIST")])
+        #expect(titled.matchLocations == [.id("NOTE-PLIST"): .title])
+        #expect(titled.unreadableNoteIDs == [.id("NOTE-PLIST")])
     }
 
     @Test("Search stops at the scan limit and continues from its cursor")

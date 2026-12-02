@@ -429,6 +429,8 @@ without regard to case or diacritics.
 The decoded text includes the text of inline attachments, table cells (or a table's summary),
 link cards, attachment titles and file names,
 and the text that Notes recognizes in images and handwriting, as ALF does.
+A search reports where the query occurs in each matching note.
+To do that, it decodes the contents of a note whose title or preview already matches.
 
 ## Checked against a real database
 

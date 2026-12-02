@@ -61,9 +61,45 @@ public actor Store {
         /// The number of notes that the search examined.
         public let scannedNoteCount: Int
         /// The notes whose contents could not be decoded, so that the search matched them by title and preview alone.
+        ///
+        /// A note in this list is also in ``notes`` if its title or preview matches the query.
         public let unreadableNoteIDs: [Note.ID]
+        /// Where the query occurs in each matching note.
+        ///
+        /// Each note in ``notes`` has an entry with every location where the query occurs,
+        /// so a note whose title matches also has the locations in its contents.
+        /// An occurrence that spans parts from two locations, such as body text and the text of an inline attachment,
+        /// counts for both.
+        /// A locked note, a note in ``unreadableNoteIDs``, and a note without contents on this Mac
+        /// can match only in ``MatchLocations/title`` and ``MatchLocations/preview``.
+        /// For a request without a query, the dictionary is empty.
+        public let matchLocations: [Note.ID: MatchLocations]
         /// The request that selected the notes.
         public let request: Note.FetchRequest
+
+        /// The parts of a note where a search query occurs.
+        public struct MatchLocations: OptionSet, Sendable, Hashable {
+            public let rawValue: Int
+
+            public init(rawValue: Int) {
+                self.rawValue = rawValue
+            }
+
+            /// The note's title, ``Note/title``.
+            public static let title = MatchLocations(rawValue: 1 << 0)
+            /// The note's preview, ``Note/snippet``.
+            public static let preview = MatchLocations(rawValue: 1 << 1)
+            /// The decoded contents, except text that Notes recognizes in attachments:
+            /// the text of paragraphs and inline attachments, table cells or a table's summary,
+            /// the title and URL of a link card, and the title and file name of another attachment.
+            public static let contents = MatchLocations(rawValue: 1 << 2)
+            /// Text that Notes recognizes in an image or a scanned document,
+            /// ``Note/Attachment/recognizedText``, including in table cells.
+            public static let recognizedText = MatchLocations(rawValue: 1 << 3)
+            /// Text that Notes recognizes in handwriting in a drawing,
+            /// ``Note/Attachment/handwritingText``, including in table cells.
+            public static let handwritingText = MatchLocations(rawValue: 1 << 4)
+        }
     }
 
     /// A read-only view of the database in which every query reads the same snapshot.
