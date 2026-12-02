@@ -49,6 +49,11 @@ Later projects confirm these facts on newer releases and add a few:
 
 TopoText doesn't contain code from any of these projects.
 
+Oliver Ames reported what Notes' own code did with documents from TopoText's edit engine
+in [TopoText issue 7](https://github.com/mattt/TopoText/issues/7), cited as ISSUE7.
+The contributor called Notes' private framework, NotesShared, from another process.
+TopoText doesn't use that framework and hasn't repeated the observations.
+
 ## Files
 
 The Notes folder is `~/Library/Group Containers/group.com.apple.notes`.
@@ -284,11 +289,34 @@ The counts are from the run on macOS 27.0.1 that the last section describes:
 - The gzip header that the engine writes has the operating system byte 19, as 1,551 of 1,566 stored documents had.
   The other 15 had 3; what wrote them is not known.
 
+What Notes' own code did with documents from the edit engine (ISSUE7).
+The edited documents reached Notes through its private framework, not through a write to `ZDATA`:
+
+- Notes' decoder, `-[ICTTMergeableStringVersionedDocument initWithData:replicaID:]`,
+  read the engine's output as TopoText's reader does.
+  The text, the paragraph styles, and the checklist states matched, before and after an edit,
+  in two test documents, one of them TopoText's `RichNote` test document.
+  The decoder takes the gzip-compressed bytes and fails on decompressed ones.
+- Notes looks up the replica UUID of each app on the account with `-[ICAccount replicaIDForBundleIdentifier:]`,
+  and the table that it reads lists only `com.apple.Notes` and two extensions of it.
+  Any other process gets a random UUID for each note object, which Notes doesn't save.
+  So a note gains an entry in its vector timestamp on every launch,
+  unless the caller sets a UUID of its own with `setCurrentReplicaID:`.
+- A note's vector timestamp is an `ICTTVectorMultiTimestamp`, which responds to `sortedUUIDs` but not to `allUUIDs`.
+- With the contributor's own replica in the vector timestamp, Notes on macOS opened and showed the edited notes,
+  kept text that was typed in its window between the edits, and uploaded an edited note to iCloud.
+- Links, links to notes, tables, images, and tags were intact after the edits.
+  The contributor's code refused every edit that touched U+FFFC.
+
 Not known:
 
 - Whether Notes on macOS accepts, from its own database, a replica that it did not create.
   ICMD's rules were checked against iCloud and other devices, not against the database.
-- Where a device keeps its own replica UUID, and whether Notes checks it.
+  Notes accepted such a replica through its own framework (ISSUE7),
+  which doesn't show what it does with one that is written to `ZDATA` directly.
+- Where Notes stores the replica UUIDs that `replicaIDForBundleIdentifier:` reads,
+  and whether Notes checks the replica UUIDs in a document.
+  ISSUE7 found where Notes looks up its own UUID, for each app on the account, but not where the table is kept.
 - What run field 13 and paragraph style field 9 mean.
 - What value paragraph style field 3 has, and which client writes the gzip operating system byte 3.
   `Tools/Validate` counts both.

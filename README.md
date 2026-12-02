@@ -157,6 +157,8 @@ A paragraph keeps its style, and a checklist item its state, whichever of its ch
 How Notes itself accepts edited contents is not something TopoText tests:
 the merge rules come from the sources in the format notes,
 and the checks run on documents in memory.
+The format notes also record what a contributor saw
+when Notes' own code read and saved documents from the editor.
 
 ## Development
 

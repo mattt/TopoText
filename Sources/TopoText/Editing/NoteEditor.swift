@@ -35,6 +35,8 @@ public struct NoteEditor: Sendable {
     /// The default is a new UUID for each editor, as a new session of the Notes web app takes one.
     /// A replica must never give one clock value to two different characters,
     /// so use an editor's replica again only for a document that holds its earlier edits.
+    /// Each replica that edits a note adds an entry to its vector timestamp,
+    /// so a caller that edits notes over many launches can keep one UUID and pass it to each editor.
     public var replica: UUID
     /// Creates an editor.
     /// - Parameter replica: The replica that the edits belong to. The default is a new UUID.
