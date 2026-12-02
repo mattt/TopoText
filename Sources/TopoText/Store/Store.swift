@@ -158,6 +158,13 @@ public actor Store {
             try database.content(for: identifier)
         }
 
+        /// Returns the stored contents of a note, without decoding them.
+        ///
+        /// See ``Store/contentData(for:)``.
+        public func contentData(for identifier: Note.ID) throws -> Data {
+            try database.contentData(for: identifier)
+        }
+
         /// Returns the location of the file that holds an attachment, if the folder has one.
         /// - Parameter identifier: The identifier of the attachment.
         /// - Returns: The file, with symbolic links resolved, or `nil` if no file is found.
@@ -334,6 +341,33 @@ public actor Store {
     ///   another ``NotesError`` if the database can't be read, or `CancellationError`.
     public func content(for identifier: Note.ID) throws -> Note.Content {
         try withSnapshot { try $0.content(for: identifier) }
+    }
+
+    /// Returns the stored contents of a note, without decoding them.
+    ///
+    /// The data is the note's row in `ZICNOTEDATA.ZDATA`, as the database holds it:
+    /// the data that ``content(for:)`` decodes, and that ``NoteEditor/edit(_:of:applying:)`` takes.
+    /// It is usually a gzip-compressed note document.
+    /// The store doesn't check it, so it can also be data that isn't a note document,
+    /// such as a property list, which the editor refuses.
+    ///
+    /// To edit a note, read the note and its contents in one snapshot, so that they agree:
+    ///
+    /// ```swift
+    /// let (note, data) = try await store.withSnapshot { snapshot in
+    ///     (try snapshot.note(for: id), try snapshot.contentData(for: id))
+    /// }
+    /// let edited = try NoteEditor().edit(data, of: note, applying: edits)
+    /// ```
+    ///
+    /// - Parameter identifier: The identifier of the note.
+    /// - Returns: The stored contents, which are not empty.
+    /// - Throws: ``NotesError/noteNotFound(_:)`` if Notes doesn't list a note with the identifier,
+    ///   ``NotesError/noteLocked(_:)`` if the note is locked,
+    ///   ``NotesError/contentNotFound(_:)`` if the database has no contents for the note,
+    ///   another ``NotesError`` if the database can't be read, or `CancellationError`.
+    public func contentData(for identifier: Note.ID) throws -> Data {
+        try withSnapshot { try $0.contentData(for: identifier) }
     }
 
     /// Returns the location of the file that holds an attachment, if the folder has one.

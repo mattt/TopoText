@@ -11,14 +11,29 @@ extension Database {
         }
     }
 
-    /// Returns the contents of a note, with its attachments resolved.
-    func content(of note: Note) throws -> Note.Content {
+    /// Returns the stored contents of a note that Notes lists, without decoding them.
+    /// - Throws: ``NotesError/noteNotFound(_:)``, ``NotesError/noteLocked(_:)``,
+    ///   ``NotesError/contentNotFound(_:)``, or another ``NotesError`` if the database can't be read.
+    func contentData(for identifier: Note.ID) throws -> Data {
+        try readTransaction {
+            try contentData(of: try note(for: identifier))
+        }
+    }
+
+    /// Returns the stored contents of a note, the data that ``content(of:)`` decodes.
+    func contentData(of note: Note) throws -> Data {
         guard !note.isLocked else {
             throw NotesError.noteLocked(note.id)
         }
         guard let data = try noteData(rowID: note.rowID), !data.isEmpty else {
             throw NotesError.contentNotFound(note.id)
         }
+        return data
+    }
+
+    /// Returns the contents of a note, with its attachments resolved.
+    func content(of note: Note) throws -> Note.Content {
+        let data = try contentData(of: note)
         let document: NoteDocument
         do {
             document = try NoteDocument(data: data)

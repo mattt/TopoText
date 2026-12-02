@@ -261,6 +261,23 @@ final class Leak<Value>: @unchecked Sendable {
         await #expect(throws: NotesError.contentNotFound(.id("NOTE-UNSYNCED"))) { try await store.content(for: .id("NOTE-UNSYNCED")) }
     }
 
+    @Test("Stored contents are the bytes of the note's newest row, undecoded")
+    func contentData() async throws {
+        let data = try await store.contentData(for: .id("NOTE-PIE"))
+        // The note has two rows, and the newer one is returned.
+        #expect(try NoteDocument(data: data).text == "Apple pie\nNewer: Bramley apples")
+        #expect(try await store.withSnapshot { try $0.contentData(for: .id("NOTE-PIE")) } == data)
+        // The store returns data that isn't a note document as it is.
+        #expect(try await store.contentData(for: .id("NOTE-PLIST")) == Data("bplist00".utf8) + Data(repeating: 0, count: 32))
+    }
+
+    @Test("Stored contents that can't be read throw")
+    func contentDataErrors() async throws {
+        await #expect(throws: NotesError.noteLocked(.id("NOTE-SECRET"))) { try await store.contentData(for: .id("NOTE-SECRET")) }
+        await #expect(throws: NotesError.contentNotFound(.id("NOTE-UNSYNCED"))) { try await store.contentData(for: .id("NOTE-UNSYNCED")) }
+        await #expect(throws: NotesError.noteNotFound(.id("NOTE-GONE"))) { try await store.contentData(for: .id("NOTE-GONE")) }
+    }
+
     @Test("Damaged contents are malformed")
     func malformedContent() async throws {
         try folder.execute("UPDATE ZICNOTEDATA SET ZDATA = X'1F8B08000000000000030102030405060708' WHERE ZNOTE = 25")

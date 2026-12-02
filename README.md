@@ -90,12 +90,19 @@ Editing needs TopoText 0.4.0 or later, so depend on the package with `from: "0.4
 `NoteEditor` applies edits to the stored contents of a note
 and returns new contents for the same note.
 It works on bytes:
-you give it the contents of the note's row in `ZICNOTEDATA.ZDATA`, which you read yourself,
+you give it the contents of the note's row in `ZICNOTEDATA.ZDATA`,
 and it returns the edited document, gzip-compressed as Notes stores it.
+`Store.contentData(for:)` reads those contents without decoding them;
+it needs a TopoText release after 0.4.1.
+Read the note and its contents in one snapshot, so that the two agree.
 The editor writes nothing to the Notes database, and TopoText has no API that does.
 What you do with the returned contents is up to you.
 
 ```swift
+let (note, data) = try await store.withSnapshot { snapshot in
+    (try snapshot.note(for: id), try snapshot.contentData(for: id))
+}
+
 let editor = NoteEditor()
 let edited = try editor.edit(
     data,
