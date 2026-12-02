@@ -53,6 +53,9 @@ if let note = result.notes.first, !note.isLocked {
 `search(_:)` returns notes newest first, 30 at a time by default.
 To get the next page, pass the result's `nextCursor` back in the request.
 A query matches titles, previews, and contents, ignoring case and diacritics.
+The result's `matchLocations` says where the query occurs in each note:
+the title, the preview, the contents,
+or text that Notes recognizes in images and handwriting.
 Matching contents means decoding each note,
 so a search looks at no more than `scanLimit` notes (1,000 by default)
 and returns a cursor if it stops early.
@@ -90,12 +93,19 @@ Editing needs TopoText 0.4.0 or later, so depend on the package with `from: "0.4
 `NoteEditor` applies edits to the stored contents of a note
 and returns new contents for the same note.
 It works on bytes:
-you give it the contents of the note's row in `ZICNOTEDATA.ZDATA`, which you read yourself,
+you give it the contents of the note's row in `ZICNOTEDATA.ZDATA`,
 and it returns the edited document, gzip-compressed as Notes stores it.
+`Store.contentData(for:)` reads those contents without decoding them;
+it needs a TopoText release after 0.4.1.
+Read the note and its contents in one snapshot, so that the two agree.
 The editor writes nothing to the Notes database, and TopoText has no API that does.
 What you do with the returned contents is up to you.
 
 ```swift
+let (note, data) = try await store.withSnapshot { snapshot in
+    (try snapshot.note(for: id), try snapshot.contentData(for: id))
+}
+
 let editor = NoteEditor()
 let edited = try editor.edit(
     data,
@@ -147,6 +157,8 @@ A paragraph keeps its style, and a checklist item its state, whichever of its ch
 How Notes itself accepts edited contents is not something TopoText tests:
 the merge rules come from the sources in the format notes,
 and the checks run on documents in memory.
+The format notes also record what a contributor saw
+when Notes' own code read and saved documents from the editor.
 
 ## Development
 

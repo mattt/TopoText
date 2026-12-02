@@ -6,6 +6,8 @@ import Foundation
 /// and leaves every other part of the document as it was.
 /// It reads and returns bytes. It does not open a database, and it writes nothing anywhere:
 /// what happens to the returned contents is up to the caller.
+/// ``Store/contentData(for:)`` reads the stored contents that the editor takes;
+/// read them and the note in one ``Store/withSnapshot(_:)``, so that the two agree.
 ///
 /// ```swift
 /// let editor = NoteEditor()
@@ -33,6 +35,8 @@ public struct NoteEditor: Sendable {
     /// The default is a new UUID for each editor, as a new session of the Notes web app takes one.
     /// A replica must never give one clock value to two different characters,
     /// so use an editor's replica again only for a document that holds its earlier edits.
+    /// Each replica that edits a note adds an entry to its vector timestamp,
+    /// so a caller that edits notes over many launches can keep one UUID and pass it to each editor.
     public var replica: UUID
     /// Creates an editor.
     /// - Parameter replica: The replica that the edits belong to. The default is a new UUID.
@@ -42,7 +46,8 @@ public struct NoteEditor: Sendable {
 
     /// Applies edits to the stored contents of a note.
     /// - Parameters:
-    ///   - data: The contents of the note's row in `ZICNOTEDATA.ZDATA`.
+    ///   - data: The contents of the note's row in `ZICNOTEDATA.ZDATA`,
+    ///     which ``Store/contentData(for:)`` reads.
     ///   - note: The note that the contents belong to.
     ///   - edits: The edits, which apply in order. Each one sees the note as the edits before it left it.
     /// - Returns: New contents for the same row: the edited document, gzip-compressed.

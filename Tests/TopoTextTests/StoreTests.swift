@@ -147,6 +147,37 @@ final class Leak<Value>: @unchecked Sendable {
         #expect(try await identifiers(.init(query: query)) == expected)
     }
 
+    @Test(
+        "Search reports where the query occurs in each matching note",
+        arguments: [
+            ("groceries", "NOTE-GROCERIES", [.title, .contents]),  // the title, the first line, and a tag
+            ("plain", "NOTE-GROCERIES", [.preview, .contents]),
+            ("tag #groceries", "NOTE-GROCERIES", [.contents]),  // text and an inline attachment
+            ("receipt total", "NOTE-GROCERIES", [.recognizedText]),
+            ("jpeg receipt", "NOTE-GROCERIES", [.contents, .recognizedText]),  // a file name and recognized text
+            ("12", "NOTE-GROCERIES", [.contents]),  // a table cell
+            ("preheat", "NOTE-PIE", [.preview]),  // the newest contents don't have it
+            ("bramley", "NOTE-PIE", [.contents]),
+            ("scribbled", "NOTE-TABLES", [.handwritingText]),
+            ("#pantry", "NOTE-TABLES", [.contents]),  // a tag in a table cell
+            ("broken summary", "NOTE-TABLES", [.contents]),  // the summary of a table that can't be decoded
+            ("secret", "NOTE-SECRET", [.title]),  // a locked note's contents are not read
+            ("cafe", "NOTE-CAFE", [.title, .contents]),  // without regard to diacritics
+        ] as [(String, String, Store.SearchResult.MatchLocations)]
+    )
+    func matchLocations(query: String, identifier: String, expected: Store.SearchResult.MatchLocations) async throws {
+        let result = try await store.search(.init(query: query))
+        #expect(result.notes.map(\.id) == [.id(identifier)])
+        #expect(result.matchLocations == [.id(identifier): expected])
+    }
+
+    @Test("Search without a query reports no match locations")
+    func noMatchLocations() async throws {
+        let result = try await store.search(.init())
+        #expect(!result.notes.isEmpty)
+        #expect(result.matchLocations.isEmpty)
+    }
+
     @Test("Search reports notes whose contents can't be decoded")
     func unreadable() async throws {
         let result = try await store.search(.init(query: "zzz"))
@@ -154,8 +185,11 @@ final class Leak<Value>: @unchecked Sendable {
         #expect(result.unreadableNoteIDs == [.id("NOTE-PLIST")])
         #expect(result.scannedNoteCount == 7)
         #expect(result.nextCursor == nil)
-        // A title still matches.
-        #expect(try await identifiers(.init(query: "property")) == ["NOTE-PLIST"])
+        // A title still matches, and the note is still reported, because its contents could match too.
+        let titled = try await store.search(.init(query: "property"))
+        #expect(titled.notes.map(\.id) == [.id("NOTE-PLIST")])
+        #expect(titled.matchLocations == [.id("NOTE-PLIST"): .title])
+        #expect(titled.unreadableNoteIDs == [.id("NOTE-PLIST")])
     }
 
     @Test("Search stops at the scan limit and continues from its cursor")
@@ -259,6 +293,23 @@ final class Leak<Value>: @unchecked Sendable {
         await #expect(throws: NotesError.noteLocked(.id("NOTE-SECRET"))) { try await store.content(for: .id("NOTE-SECRET")) }
         await #expect(throws: NotesError.unsupportedContent(.id("NOTE-PLIST"))) { try await store.content(for: .id("NOTE-PLIST")) }
         await #expect(throws: NotesError.contentNotFound(.id("NOTE-UNSYNCED"))) { try await store.content(for: .id("NOTE-UNSYNCED")) }
+    }
+
+    @Test("Stored contents are the bytes of the note's newest row, undecoded")
+    func contentData() async throws {
+        let data = try await store.contentData(for: .id("NOTE-PIE"))
+        // The note has two rows, and the newer one is returned.
+        #expect(try NoteDocument(data: data).text == "Apple pie\nNewer: Bramley apples")
+        #expect(try await store.withSnapshot { try $0.contentData(for: .id("NOTE-PIE")) } == data)
+        // The store returns data that isn't a note document as it is.
+        #expect(try await store.contentData(for: .id("NOTE-PLIST")) == Data("bplist00".utf8) + Data(repeating: 0, count: 32))
+    }
+
+    @Test("Stored contents that can't be read throw")
+    func contentDataErrors() async throws {
+        await #expect(throws: NotesError.noteLocked(.id("NOTE-SECRET"))) { try await store.contentData(for: .id("NOTE-SECRET")) }
+        await #expect(throws: NotesError.contentNotFound(.id("NOTE-UNSYNCED"))) { try await store.contentData(for: .id("NOTE-UNSYNCED")) }
+        await #expect(throws: NotesError.noteNotFound(.id("NOTE-GONE"))) { try await store.contentData(for: .id("NOTE-GONE")) }
     }
 
     @Test("Damaged contents are malformed")

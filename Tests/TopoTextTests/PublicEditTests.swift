@@ -12,9 +12,15 @@ import TopoText
     func editContents() async throws {
         let folder = try NotesFolder.current()
         let store = TopoText.Store(root: folder.root)
-        let note = try await store.note(for: #require(Note.ID("NOTE-GROCERIES")))
-        // The contents of the note's row in `ZICNOTEDATA.ZDATA`, which a client reads for itself.
-        let data = try storedData(RichNote.protobuf)
+        let id = try #require(Note.ID("NOTE-GROCERIES"))
+        // The synthetic note's contents have no merge state, so the note gets a document that has one.
+        let stored = try storedData(RichNote.protobuf)
+        try folder.insert("INSERT INTO ZICNOTEDATA (Z_PK, ZNOTE, ZDATA) VALUES (8000, 20, ?)", blob: stored)
+
+        let (note, data) = try await store.withSnapshot { snapshot in
+            (try snapshot.note(for: id), try snapshot.contentData(for: id))
+        }
+        #expect(data == stored)
 
         let editor = NoteEditor()
         let edited = try editor.edit(

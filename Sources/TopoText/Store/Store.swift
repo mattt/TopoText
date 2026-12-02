@@ -61,9 +61,45 @@ public actor Store {
         /// The number of notes that the search examined.
         public let scannedNoteCount: Int
         /// The notes whose contents could not be decoded, so that the search matched them by title and preview alone.
+        ///
+        /// A note in this list is also in ``notes`` if its title or preview matches the query.
         public let unreadableNoteIDs: [Note.ID]
+        /// Where the query occurs in each matching note.
+        ///
+        /// Each note in ``notes`` has an entry with every location where the query occurs,
+        /// so a note whose title matches also has the locations in its contents.
+        /// An occurrence that spans parts from two locations, such as body text and the text of an inline attachment,
+        /// counts for both.
+        /// A locked note, a note in ``unreadableNoteIDs``, and a note without contents on this Mac
+        /// can match only in ``MatchLocations/title`` and ``MatchLocations/preview``.
+        /// For a request without a query, the dictionary is empty.
+        public let matchLocations: [Note.ID: MatchLocations]
         /// The request that selected the notes.
         public let request: Note.FetchRequest
+
+        /// The parts of a note where a search query occurs.
+        public struct MatchLocations: OptionSet, Sendable, Hashable {
+            public let rawValue: Int
+
+            public init(rawValue: Int) {
+                self.rawValue = rawValue
+            }
+
+            /// The note's title, ``Note/title``.
+            public static let title = MatchLocations(rawValue: 1 << 0)
+            /// The note's preview, ``Note/snippet``.
+            public static let preview = MatchLocations(rawValue: 1 << 1)
+            /// The decoded contents, except text that Notes recognizes in attachments:
+            /// the text of paragraphs and inline attachments, table cells or a table's summary,
+            /// the title and URL of a link card, and the title and file name of another attachment.
+            public static let contents = MatchLocations(rawValue: 1 << 2)
+            /// Text that Notes recognizes in an image or a scanned document,
+            /// ``Note/Attachment/recognizedText``, including in table cells.
+            public static let recognizedText = MatchLocations(rawValue: 1 << 3)
+            /// Text that Notes recognizes in handwriting in a drawing,
+            /// ``Note/Attachment/handwritingText``, including in table cells.
+            public static let handwritingText = MatchLocations(rawValue: 1 << 4)
+        }
     }
 
     /// A read-only view of the database in which every query reads the same snapshot.
@@ -156,6 +192,13 @@ public actor Store {
         ///   another ``NotesError`` if the database can't be read, or `CancellationError`.
         public func content(for identifier: Note.ID) throws -> Note.Content {
             try database.content(for: identifier)
+        }
+
+        /// Returns the stored contents of a note, without decoding them.
+        ///
+        /// See ``Store/contentData(for:)``.
+        public func contentData(for identifier: Note.ID) throws -> Data {
+            try database.contentData(for: identifier)
         }
 
         /// Returns the location of the file that holds an attachment, if the folder has one.
@@ -334,6 +377,33 @@ public actor Store {
     ///   another ``NotesError`` if the database can't be read, or `CancellationError`.
     public func content(for identifier: Note.ID) throws -> Note.Content {
         try withSnapshot { try $0.content(for: identifier) }
+    }
+
+    /// Returns the stored contents of a note, without decoding them.
+    ///
+    /// The data is the note's row in `ZICNOTEDATA.ZDATA`, as the database holds it:
+    /// the data that ``content(for:)`` decodes, and that ``NoteEditor/edit(_:of:applying:)`` takes.
+    /// It is usually a gzip-compressed note document.
+    /// The store doesn't check it, so it can also be data that isn't a note document,
+    /// such as a property list, which the editor refuses.
+    ///
+    /// To edit a note, read the note and its contents in one snapshot, so that they agree:
+    ///
+    /// ```swift
+    /// let (note, data) = try await store.withSnapshot { snapshot in
+    ///     (try snapshot.note(for: id), try snapshot.contentData(for: id))
+    /// }
+    /// let edited = try NoteEditor().edit(data, of: note, applying: edits)
+    /// ```
+    ///
+    /// - Parameter identifier: The identifier of the note.
+    /// - Returns: The stored contents, which are not empty.
+    /// - Throws: ``NotesError/noteNotFound(_:)`` if Notes doesn't list a note with the identifier,
+    ///   ``NotesError/noteLocked(_:)`` if the note is locked,
+    ///   ``NotesError/contentNotFound(_:)`` if the database has no contents for the note,
+    ///   another ``NotesError`` if the database can't be read, or `CancellationError`.
+    public func contentData(for identifier: Note.ID) throws -> Data {
+        try withSnapshot { try $0.contentData(for: identifier) }
     }
 
     /// Returns the location of the file that holds an attachment, if the folder has one.

@@ -240,20 +240,25 @@ extension Database {
                     nextCursor: candidates.count > request.limit ? notes.last.map(Note.FetchRequest.Cursor.init(after:)) : nil,
                     scannedNoteCount: notes.count,
                     unreadableNoteIDs: [],
+                    matchLocations: [:],
                     request: request
                 )
             }
 
             var matches: [Note] = []
+            var locations: [Note.ID: Store.SearchResult.MatchLocations] = [:]
             var unreadable: [Note.ID] = []
             var scanned = 0
             for note in candidates.prefix(request.scanLimit) where matches.count < request.limit {
                 try checkBudget()
                 scanned += 1
-                switch try match(query, in: note) {
-                case .some(true): matches.append(note)
-                case .some(false): break
-                case nil: unreadable.append(note.id)
+                let match = try self.match(query, in: note)
+                if match.isUnreadable {
+                    unreadable.append(note.id)
+                }
+                if !match.locations.isEmpty {
+                    matches.append(note)
+                    locations[note.id] = match.locations
                 }
             }
             return Store.SearchResult(
@@ -261,30 +266,31 @@ extension Database {
                 nextCursor: scanned < candidates.count ? Note.FetchRequest.Cursor(after: candidates[scanned - 1]) : nil,
                 scannedNoteCount: scanned,
                 unreadableNoteIDs: unreadable,
+                matchLocations: locations,
                 request: request
             )
         }
     }
 
-    /// Returns whether a note's title, preview, or contents contain the query,
-    /// or `nil` if the title and preview don't and the contents can't be decoded.
+    /// Returns where a note's title, preview, and contents contain the query,
+    /// and whether its contents can't be decoded.
     ///
-    /// Locked notes match by title alone, because their contents are encrypted.
-    /// Notes without contents on this Mac match by title and preview.
-    private func match(_ query: String, in note: Note) throws -> Bool? {
-        func matches(_ text: String?) -> Bool {
-            text?.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    /// Locked notes match by title alone, because their contents are encrypted
+    /// and their preview is hidden.
+    /// Notes without contents on this Mac, or with contents that can't be decoded, match by title and preview.
+    private func match(_ query: String, in note: Note) throws -> (locations: Store.SearchResult.MatchLocations, isUnreadable: Bool) {
+        var locations = SearchableText(note.title, location: .title).locations(of: query)
+        if let snippet = note.snippet {
+            locations.formUnion(SearchableText(snippet, location: .preview).locations(of: query))
         }
-        if matches(note.title) || matches(note.snippet) {
-            return true
-        }
-        guard !note.isLocked else { return false }
+        guard !note.isLocked else { return (locations, false) }
         do {
-            return matches(try content(of: note).searchableText)
+            locations.formUnion(try content(of: note).searchableText.locations(of: query))
+            return (locations, false)
         } catch NotesError.unsupportedContent, NotesError.malformedContent {
-            return nil
+            return (locations, true)
         } catch NotesError.contentNotFound {
-            return false
+            return (locations, false)
         }
     }
 }
