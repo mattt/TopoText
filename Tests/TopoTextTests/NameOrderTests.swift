@@ -93,6 +93,26 @@ import Testing
         #expect(folders.map(\.isRecentlyDeleted) == [false, false, false, false, false, false, true, false, false, false, true])
     }
 
+    @Test("Folders of accounts with the same name stay together, each with Recently Deleted last")
+    func foldersOfAccountsWithTheSameName() async throws {
+        // Both "Outlook" accounts get a folder and a Recently Deleted folder.
+        try folder.execute(
+            """
+            INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZIDENTIFIER, ZTITLE2, ZOWNER, ZFOLDERTYPE, ZSMARTFOLDERQUERYJSON) VALUES
+                (1030, 15, 'FOLDER-O6-1', 'Archive', 1004, 0, NULL),
+                (1031, 15, 'TrashFolder-O6', 'Recently Deleted', 1004, 1, NULL),
+                (1032, 15, 'FOLDER-O5-1', 'Zebra', 1005, 0, NULL),
+                (1033, 15, 'TrashFolder-O5', 'Recently Deleted', 1005, 1, NULL),
+                (1034, 15, 'SMART-O6-1', 'Archive', 1004, 0, '{"pinned":true}'),
+                (1035, 15, 'SMART-O5-1', 'Zebra', 1005, 0, '{"pinned":true}');
+            """
+        )
+        let folders = try await store.folders().filter { $0.account?.name == "Outlook" }
+        #expect(folders.map(\.id.description) == ["FOLDER-O5-1", "TrashFolder-O5", "FOLDER-O6-1", "TrashFolder-O6"])
+        let smartFolders = try await store.smartFolders().filter { $0.account?.name == "Outlook" }
+        #expect(smartFolders.map(\.id.description) == ["SMART-O5-1", "SMART-O6-1"])
+    }
+
     @Test("Smart folders are ordered by account name, then by name, then by identifier")
     func smartFolders() async throws {
         let smartFolders = try await store.smartFolders()

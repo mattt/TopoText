@@ -69,7 +69,8 @@ extension Database {
     }
 
     /// Returns the folders, except smart folders,
-    /// ordered by account name, with Recently Deleted last in each account, then by name, then by identifier.
+    /// ordered by account name and then by account identifier, with Recently Deleted last in each account,
+    /// then by name, then by identifier.
     /// Names are ordered as Finder orders file names.
     func folders() throws -> [Folder] {
         let sql = """
@@ -95,8 +96,8 @@ extension Database {
             )
         }
         return folders.compactMap { $0 }.sorted {
-            (NameOrder($0.account?.name), $0.isRecentlyDeleted ? 1 : 0, NameOrder($0.name), $0.id.description)
-                < (NameOrder($1.account?.name), $1.isRecentlyDeleted ? 1 : 0, NameOrder($1.name), $1.id.description)
+            (NameOrder($0.account?.name), $0.account?.id.description ?? "", $0.isRecentlyDeleted ? 1 : 0, NameOrder($0.name), $0.id.description)
+                < (NameOrder($1.account?.name), $1.account?.id.description ?? "", $1.isRecentlyDeleted ? 1 : 0, NameOrder($1.name), $1.id.description)
         }
     }
 
